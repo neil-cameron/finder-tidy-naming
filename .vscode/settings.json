@@ -1,3 +1,6 @@
 {
-    "python.formatting.provider": "black"
+    "[python]": {
+        "editor.defaultFormatter": "ms-python.black-formatter"
+    },
+    "python.defaultInterpreterPath": "${env:HOME}/.venvs/scripts/bin/python"
 }

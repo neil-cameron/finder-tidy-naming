@@ -6,8 +6,9 @@
     "configurations": [
         {
             "name": "Python: Current File",
-            "type": "python",
+            "type": "debugpy",
             "request": "launch",
+            "python": "${env:HOME}/.venvs/scripts/bin/python",
             "program": "${file}",
             "console": "integratedTerminal"
         }

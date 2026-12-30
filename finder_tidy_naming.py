@@ -2,7 +2,6 @@ import argparse
 import os
 import re
 import string
-from ast import mod
 
 from words import (
     del_delims,
@@ -12,46 +11,6 @@ from words import (
     lowercase_words,
     unmodified_words,
 )
-
-parser = argparse.ArgumentParser()
-
-# Arguments
-parser.add_argument(
-    "-f",
-    "--front",
-    type=int,
-    help="The number of characters to delete from the front of each file or directory name",
-)
-parser.add_argument(
-    "-e",
-    "--end",
-    type=int,
-    help="The number of characters to delete from the end of each file or directory name",
-)
-parser.add_argument(
-    "-p",
-    "--path",
-    nargs="+",
-    type=str,
-    help="A full or relative path to a file, several files, a directory, or several directories of items to rename",
-)
-
-args = parser.parse_args()
-
-# Parse arguments
-front = 0
-end = 0
-list_of_paths = []
-
-if args.front:
-    front = args.front
-
-if args.end:
-    end = args.end
-
-if args.path:
-    [list_of_paths.append(individual_path) for individual_path in args.path]
-
 
 def process_title(title, **kwargs):
     front = kwargs.pop("front", 0)
@@ -158,21 +117,31 @@ def process_title(title, **kwargs):
 #     print(process_title(item))
 
 
+def safe_rename(source, target):
+    if os.path.lexists(target) and not os.path.samefile(source, target):
+        raise FileExistsError(target)
+    os.rename(source, target)
+
+
 def rename_file(dir_path, file_name, front, end):
     if not file_name in ignore_filenames:
         if not file_name.startswith("."):
             file_name_root, file_extension = os.path.splitext(file_name)
             new_name = process_title(file_name_root, front=front, end=end)
+            if not new_name or "/" in new_name:
+                return
             new_name_plus_ext = new_name + file_extension.lower()
 
             file_path_old_name = os.path.join(dir_path, file_name)
             file_path_new_name = os.path.join(dir_path, new_name_plus_ext)
-            os.rename(file_path_old_name, file_path_new_name)
+            safe_rename(file_path_old_name, file_path_new_name)
 
 
 def rename_dir(dir_path, dir_name, dirs_to_rename, front, end):
     if not dir_name.startswith("."):
         new_name = process_title(dir_name, front=front, end=end)
+        if not new_name or "/" in new_name:
+            return
         dir_path_old_name = os.path.join(dir_path, dir_name)
         dir_path_new_name = os.path.join(dir_path, new_name)
         dirs_to_rename.append((dir_path_old_name, dir_path_new_name))
@@ -188,7 +157,7 @@ def rename_dirs_and_files(path_to_process, front, end):
                 rename_dir(dir_path, dir_name, dirs_to_rename, front, end)
 
         # Rename the root folder too
-        root_dir_path = os.path.dirname(path_to_process)
+        root_dir_path = os.path.dirname(os.path.normpath(path_to_process))
         root_dir_name = os.path.basename(os.path.normpath(path_to_process))
         rename_dir(root_dir_path, root_dir_name, dirs_to_rename, front, end)
     else:  # File
@@ -196,8 +165,8 @@ def rename_dirs_and_files(path_to_process, front, end):
         rename_file(dir_path, file_name, front, end)
 
     # Rename the directories last
-    for dir_tuple in dirs_to_rename:
-        os.rename(dir_tuple[0], dir_tuple[1])
+    for dir_tuple in reversed(dirs_to_rename):
+        safe_rename(dir_tuple[0], dir_tuple[1])
 
 
 # Test
@@ -205,6 +174,34 @@ def rename_dirs_and_files(path_to_process, front, end):
 # rename_dirs_and_files(test_dir)
 
 
-# Run the script
-for individual_path in list_of_paths:
-    rename_dirs_and_files(individual_path, front, end)
+def main():
+    parser = argparse.ArgumentParser()
+
+    # Arguments
+    parser.add_argument(
+        "-f",
+        "--front",
+        type=int,
+        help="The number of characters to delete from the front of each file or directory name",
+    )
+    parser.add_argument(
+        "-e",
+        "--end",
+        type=int,
+        help="The number of characters to delete from the end of each file or directory name",
+    )
+    parser.add_argument(
+        "-p",
+        "--path",
+        nargs="+",
+        type=str,
+        help="A full or relative path to a file, several files, a directory, or several directories of items to rename",
+    )
+
+    args = parser.parse_args()
+    for path in args.path or []:
+        rename_dirs_and_files(path, args.front or 0, args.end or 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,3 @@
-#!/usr/bin/python
 # -*- coding: latin-1 -*-
 
 # These are the words that will remain lowercase, unless they begin or end the title.
